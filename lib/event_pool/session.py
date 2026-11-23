@@ -2,6 +2,7 @@ import socket
 import select
 from typing import Dict, Any
 import lib.parsing.factory as f
+import time
 
 SESSION_TYPE_ACCEPT=0
 SESSION_TYPE_CLIENT=1
@@ -13,6 +14,7 @@ STATE_YIELD = 3
 STATE_DONE= 4
 STATE_ERROR = 5
 STATE_WAIT_HANDLE = 7
+TTL_SECONDS = 60.0
 
 def init(host,port,quant):
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -45,6 +47,10 @@ def create_accept_session(server_socket,server_fd,sessions):
     
         session["step"]  = accept_step
         session["queued"] = False
+        session["created"] = time.monotonic()
+        session["deadline"] = session['created'] + TTL_SECONDS
+        session["finished"] = None
+        
 
 
 
@@ -69,6 +75,10 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
         }
         
     }
+    session["created"] = time.monotonic()
+    session["deadline"] = session['created'] + TTL_SECONDS
+    session["finished"] = None
+    
     sessions[c_fd] = session
 
     def clean_up_closed_connection():

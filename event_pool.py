@@ -4,6 +4,7 @@ import lib.event_pool.session as s
 import lib.parsing.factory as f
 from lib.handling.handler import make_router
 from lib.handling.user_handlers import get,post,put
+import time
 
 print("Evnet pool")
 
@@ -76,6 +77,7 @@ while True:
             elif action in (s.STATE_DONE, s.STATE_ERROR):
                 epoll.unregister(session['socket_fd'])
                 s.session_step(session)
+                session['finished'] = time.monotonic()
                 del sessions[session["socket_fd"]]
         
     
