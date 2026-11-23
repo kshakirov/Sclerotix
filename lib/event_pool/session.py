@@ -165,4 +165,5 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
     session["read_step"]= read_step
     session["write_step"] = write_step
     session["handle_step"] = handle_step
+    session["error_step"] = error_step
     session["step"] = session["read_step"]

@@ -5,10 +5,13 @@ import lib.parsing.factory as f
 from lib.handling.handler import make_router
 from lib.handling.user_handlers import get,post,put
 import time
+import heapq
 
 print("Evnet pool")
 
 ROUTES={}
+
+deadlines = []
 
 RESPONSE_OK = memoryview(
     b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
@@ -57,6 +60,14 @@ while True:
     for _ in range(BUDGET):
         if not run_queue:
             break
+        if len(deadlines) > 0:
+            (timeout, session_id) = deadlines[0]
+            if time.monotonic()  - timeout >= 0:
+                session = sessions.get(fd)
+                if session:
+                    session['step'] = session['error_step']
+
+                    heapq.heappop(deadlines)
         session = run_queue.popleft()
         session["queued"] = False
         if session["type"]== s.SESSION_TYPE_ACCEPT:
@@ -64,6 +75,7 @@ while True:
             if action == s.STATE_ACCEPTED:
                 s.create_client_session(sessions,cliend_socket_fd,socket_data, resolve_handler)
                 epoll.register(cliend_socket_fd, select.EPOLLIN)
+                heapq.heappush(deadlines, (session['deadline'], cliend_socket_fd))
         else:
             action  = s.session_step(session)
                 
@@ -80,4 +92,4 @@ while True:
                 session['finished'] = time.monotonic()
                 del sessions[session["socket_fd"]]
         
-    
+        (timeout, _) = deadlines[0]
