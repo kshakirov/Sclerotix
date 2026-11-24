@@ -141,6 +141,9 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
         clean_up_closed_connection()
     def error_step():
         clean_up_closed_connection()
+    def timeout_step():
+        session["step"] = error_step
+        return STATE_ERROR
     def handle_step():
         if session["data"]["status"] == f.ParserResult.NEED_MORE_DATA:
             if session["data"].get('handler'):
@@ -166,4 +169,5 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
     session["write_step"] = write_step
     session["handle_step"] = handle_step
     session["error_step"] = error_step
+    session["timeout_step"] = timeout_step
     session["step"] = session["read_step"]

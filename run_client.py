@@ -3,6 +3,7 @@
 import requests
 import json
 import random
+import time
 
 
 port = 18082
@@ -50,7 +51,10 @@ def generate_chunks():
         chunk = bytearray(1028)
         for y in range(1028):
             chunk[y]= random.randint(0,255)
+
         yield chunk
+        print(f"the chunk is{chunk[0:10]}")
+        time.sleep(10)
         
 response = requests.post(
     f"http://localhost:{port}/generator/1",

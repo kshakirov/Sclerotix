@@ -49,7 +49,16 @@ run_queue = deque()
 epoll = select.epoll()
 epoll.register(sock_fd, select.EPOLLIN)
 while True:
-    timeout = 0 if len(run_queue)> 0 else -1
+    if len(run_queue)> 0:
+        timeout = 0 
+    elif len(deadlines) > 0:
+        (deadline, _) = deadlines[0]
+        timeout = deadline - time.monotonic()
+        if timeout < 0:
+            timeout = 0
+    else:
+        timeout = -1 
+
     events = epoll.poll(timeout)
     for fd, event in events:
         session = sessions.get(fd)
@@ -58,24 +67,30 @@ while True:
             run_queue.append(session)
 
     for _ in range(BUDGET):
-        if not run_queue:
-            break
         if len(deadlines) > 0:
             (timeout, session_id) = deadlines[0]
             if time.monotonic()  - timeout >= 0:
-                session = sessions.get(fd)
+                session = sessions.get(session_id)
                 if session:
-                    session['step'] = session['error_step']
+                    session['step'] = session['timeout_step']
+                    if not session["queued"]:
+                        session["queued"] = True
+                        run_queue.append(session)
+                heapq.heappop(deadlines)
 
-                    heapq.heappop(deadlines)
+        if not run_queue:
+            break
+
         session = run_queue.popleft()
         session["queued"] = False
         if session["type"]== s.SESSION_TYPE_ACCEPT:
-            action, cliend_socket_fd,socket_data  = s.session_step(session)
+            action, client_socket_fd,socket_data  = s.session_step(session)
             if action == s.STATE_ACCEPTED:
-                s.create_client_session(sessions,cliend_socket_fd,socket_data, resolve_handler)
-                epoll.register(cliend_socket_fd, select.EPOLLIN)
-                heapq.heappush(deadlines, (session['deadline'], cliend_socket_fd))
+                s.create_client_session(sessions,client_socket_fd,socket_data, resolve_handler)
+                epoll.register(client_socket_fd, select.EPOLLIN)
+                client_session = sessions.get(client_socket_fd)
+                if client_session:
+                    heapq.heappush(deadlines, (client_session['deadline'], client_socket_fd))
         else:
             action  = s.session_step(session)
                 
@@ -91,5 +106,3 @@ while True:
                 s.session_step(session)
                 session['finished'] = time.monotonic()
                 del sessions[session["socket_fd"]]
-        
-        (timeout, _) = deadlines[0]
