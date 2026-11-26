@@ -2,15 +2,18 @@
 
 # Asynchronous I/O (io_uring)
 
-Status: a possible research direction. Integration is not implemented;
-the mechanism and interface have not been agreed upon.
+Status: research and implementation have begun. Decision: [[ADR-0012 — Native Asynchronous I/O|ADR-0012-Native-Asynchronous-IO]].
 
-The current Event Pool uses socket readiness through epoll.
-Moving to an I/O completion model requires a separate decision:
-how to associate operations with tasks, preserve buffer lifetimes,
-and handle completion and cancellation.
+Develop the native subsystem in C23 under `native/`, independently of Python
+and Sclerotix. Use Linux system calls and the Linux UAPI directly, without
+`liburing` or other third-party libraries.
 
-This page reserves a place for research; it does not define the current
-implementation. It does not call for changes to the HTTP pipeline or scheduler now.
+Implement ring queues, memory mapping, operation submission, completion
+processing and the required synchronization. The subsystem must be testable
+without Python. Add the native CPython binding once a functional interface
+has been established.
+
+The current Event Pool uses epoll. Define its integration with io_uring
+in a separate architectural decision based on research results.
 
 [[Research]] · [[Event Pool|Event-Pool]]

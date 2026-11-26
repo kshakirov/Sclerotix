@@ -17,6 +17,8 @@ Structure updated: 2026-11-23.
 - [[ADR-0010 — Cooperative Event Pool|ADR-0010-Cooperative-Event-Pool]]
 - [[ADR-0011 — Deadline & Timers|ADR-0011-Deadline-and-Timers]]
 
+- [[ADR-0012 — Native Asynchronous I/O|ADR-0012-Native-Asynchronous-IO]]
+
 ## Research
 
 - [[Research index|Research]]

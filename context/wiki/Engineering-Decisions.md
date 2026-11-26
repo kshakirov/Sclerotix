@@ -11,6 +11,8 @@ and constraints. Their numbering continues the sequence in the repository's
 - [[ADR-0011 — Deadline & Timers|ADR-0011-Deadline-and-Timers]]:
   accepted for implementation; timestamps alone do not implement a timeout.
 
+- [[ADR-0012 — Native Asynchronous I/O|ADR-0012-Native-Asynchronous-IO]]: accepted; C23 and Linux UAPI, independent of Python.
+
 Earlier ADRs 0001–0009 are in `doc/adr/` in the main repository (Russian).
 Verification methodology (Russian; translation pending):
 [[Model, Proof, Conformance|Rigorous Engineering Methodology — Model, Proof, Conformance]].

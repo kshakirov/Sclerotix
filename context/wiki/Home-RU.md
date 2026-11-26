@@ -19,6 +19,8 @@
 - [[ADR-0010 — Cooperative Event Pool|ADR-0010-Cooperative-Event-Pool-RU]]
 - [[ADR-0011 — Deadline & Timers|ADR-0011-Deadline-and-Timers-RU]]
 
+- [[ADR-0012 — Нативная подсистема асинхронного I/O|ADR-0012-Native-Asynchronous-IO-RU]]
+
 ## Research
 
 [[Research|Research-RU]]
