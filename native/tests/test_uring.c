@@ -4,7 +4,8 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <stdio.h>
-
+#include <string.h>
+#include <sys/mman.h>
 
 int main(void){
   printf("Hello io_uring\n");
@@ -20,7 +21,152 @@ int main(void){
   printf("fd: %d\n", fd);
   printf("SQ entries: %u\n", params.sq_entries);
   printf("CQ entries: %u\n", params.cq_entries);
+  size_t sq_size = params.sq_off.array
+    + params.sq_entries * sizeof(__u32);
+  size_t cq_size = params.cq_off.cqes
+    + params.cq_entries * sizeof(struct io_uring_cqe);
+  size_t sqes_size = params.sq_entries
+    * sizeof(struct io_uring_sqe);
+  printf("sq_size = %lu, cq_size = %lu, sqes_size =%lu \n",sq_size,cq_size,sqes_size);
+  void *sq_ring = mmap(
+		       NULL,
+		       sq_size,
+		       PROT_READ | PROT_WRITE,
+		       MAP_SHARED,
+		       fd,
+		       IORING_OFF_SQ_RING
+		       );
+  
+  if (sq_ring == MAP_FAILED) {
+    perror("mmap SQ");
+    close(fd);
+    return 1;
+  }
 
+  printf("Shared memory address of sq_ring is %p\n", sq_ring);
+
+  void *cq_ring = mmap(
+		       NULL,
+		       cq_size,
+		       PROT_READ | PROT_WRITE,
+		       MAP_SHARED,
+		       fd,
+		       IORING_OFF_CQ_RING
+		       );
+  
+  if (cq_ring == MAP_FAILED) {
+    perror("mmap SQ");
+    close(fd);
+    return 1;
+  }
+
+  printf("Shared memory address of cq_ring is %p\n", cq_ring);
+
+
+  void *sqes = mmap(
+		    NULL,
+		    sqes_size,
+		    PROT_READ | PROT_WRITE,
+		    MAP_SHARED,
+		    fd,
+		    IORING_OFF_SQES
+		    );
+  
+  if (sqes == MAP_FAILED) {
+    perror("mmap SQ");
+    close(fd);
+    return 1;
+  }
+
+  printf("Shared memory address of sq_ring is %p\n", sqes);
+  printf("Now reading from mmaped memory  ");
+  unsigned char *sq_base = sq_ring;
+
+  __u32 *sq_head = (__u32 *)(sq_base + params.sq_off.head);
+
+  __u32 *sq_tail = (__u32 *)(sq_base + params.sq_off.tail);
+
+  __u32 *sq_mask = (__u32 *)(sq_base + params.sq_off.ring_mask);
+
+  __u32 *sq_entries = (__u32 *)(sq_base + params.sq_off.ring_entries);
+
+  __u32 *sq_array = (__u32 *)(sq_base + params.sq_off.array);
+
+  printf("SQ head: %u\n", *sq_head);
+  printf("SQ tail: %u\n", *sq_tail);
+  printf("SQ mask: %u\n", *sq_mask);
+  printf("SQ entries: %u\n", *sq_entries);
+
+
+  unsigned char *cq_base = cq_ring;
+
+  __u32 *cq_head = (__u32 *)(cq_base + params.cq_off.head);
+
+  __u32 *cq_tail = (__u32 *)(cq_base + params.cq_off.tail);
+
+  __u32 *cq_mask = (__u32 *)(cq_base + params.cq_off.ring_mask);
+
+  __u32 *cq_entries = (__u32 *)(cq_base + params.cq_off.ring_entries);
+ 
+  struct io_uring_cqe *cqes =
+    (struct io_uring_cqe *)(cq_base + params.cq_off.cqes);
+  printf("CQ head: %u\n", *cq_head);
+  printf("CQ tail: %u\n", *cq_tail);
+  printf("CQ mask: %u\n", *cq_mask);
+  printf("CQ entries: %u\n", *cq_entries);
+
+  printf("Creating the task \n");
+
+  struct io_uring_sqe *sqe = &sqes[0];
+
+  memset(sqe, 0, sizeof(*sqe));
+  sqe->opcode = IORING_OP_NOP;
+  sqe->user_data = 42;
+
+  sq_array[0]= 0;
+  __atomic_store_n(sq_tail, 1, __ATOMIC_RELEASE);
+
+
+  long ret = syscall(
+		     SYS_io_uring_enter,
+		     fd,
+		     1,
+		     1,
+		     IORING_ENTER_GETEVENTS,
+		     NULL,
+		     0
+		     );
+
+  if (ret < 0) {
+    perror("io_uring_enter");
+    close(fd);
+    return 1;
+  }
+
+  printf("Submitted: %ld\n", ret);
+  __u32 head = __atomic_load_n(cq_head, __ATOMIC_RELAXED);
+  __u32 tail = __atomic_load_n(cq_tail, __ATOMIC_ACQUIRE);
+
+  printf("CQ head: %u\n", head);
+  printf("CQ tail: %u\n", tail);
+
+
+  if (head != tail) {
+    struct io_uring_cqe *cqe = &cqes[head & *cq_mask];
+
+    printf("user_data: %llu\n",
+           (unsigned long long)cqe->user_data);
+
+    printf("result: %d\n", cqe->res);
+    printf("flags: %u\n", cqe->flags);
+
+    __atomic_store_n(cq_head, head + 1, __ATOMIC_RELEASE);
+}
+  
+  
+  munmap(sq_ring, sq_size);
+  munmap(cq_ring, cq_size);
+  munmap(sqes, sqes_size);
   close(fd);
 
   return 0;
