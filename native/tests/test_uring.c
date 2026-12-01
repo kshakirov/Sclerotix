@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <stdint.h>
 
 int main(void){
   printf("Hello io_uring\n");
@@ -117,10 +120,25 @@ int main(void){
 
   printf("Creating the task \n");
 
+  int f = open("test.txt", O_RDONLY);
+  char buf[1024];
+  if( f > -1){
+    printf("All is okay \n");
+    //read(f, buf, 1024);
+  }else {
+    perror("Can't open the file\n");
+    return 1;;
+  }
+  
+  
+  
   struct io_uring_sqe *sqe = &sqes[0];
 
   memset(sqe, 0, sizeof(*sqe));
-  sqe->opcode = IORING_OP_NOP;
+  sqe->opcode = IORING_OP_READ;
+  sqe->fd=f;
+  sqe->addr=(__u64)(uintptr_t)buf;
+  sqe->len=sizeof(buf);
   sqe->user_data = 42;
 
   sq_array[0]= 0;
@@ -131,8 +149,8 @@ int main(void){
 		     SYS_io_uring_enter,
 		     fd,
 		     1,
-		     1,
-		     IORING_ENTER_GETEVENTS,
+		     0,
+		     0,
 		     NULL,
 		     0
 		     );
@@ -159,6 +177,11 @@ int main(void){
 
     printf("result: %d\n", cqe->res);
     printf("flags: %u\n", cqe->flags);
+    if(cqe->res > 0){
+      fwrite(buf, 1, (size_t)cqe->res, stdout);
+    }else{
+      printf("cqres is not ready yet\n");
+    }
 
     __atomic_store_n(cq_head, head + 1, __ATOMIC_RELEASE);
 }
@@ -167,6 +190,7 @@ int main(void){
   munmap(sq_ring, sq_size);
   munmap(cq_ring, cq_size);
   munmap(sqes, sqes_size);
+  close(f);
   close(fd);
 
   return 0;
