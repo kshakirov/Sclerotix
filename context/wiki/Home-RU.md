@@ -21,6 +21,8 @@
 
 - [[ADR-0012 — Нативная подсистема асинхронного I/O|ADR-0012-Native-Asynchronous-IO-RU]]
 
+- [[ADR-0014 — Асинхронный файловый I/O в Event Pool|ADR-0014-Asynchronous-File-IO-Event-Pool-RU]]
+
 ## Research
 
 [[Research|Research-RU]]

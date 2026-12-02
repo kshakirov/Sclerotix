@@ -13,6 +13,8 @@ and constraints. Their numbering continues the sequence in the repository's
 
 - [[ADR-0012 — Native Asynchronous I/O|ADR-0012-Native-Asynchronous-IO]]: accepted; C23 and Linux UAPI, independent of Python.
 
+- [[ADR-0014 — Asynchronous File I/O in the Event Pool|ADR-0014-Asynchronous-File-IO-Event-Pool]]: accepted; child I/O tasks, CTX and demand-driven reading; integration is not implemented yet.
+
 Earlier ADRs 0001–0009 are in `doc/adr/` in the main repository (Russian).
 Verification methodology (Russian; translation pending):
 [[Model, Proof, Conformance|Rigorous Engineering Methodology — Model, Proof, Conformance]].

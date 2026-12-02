@@ -8,6 +8,9 @@ Current system structure. Accepted decisions and constraints are recorded in
 - [[Event Pool|Event-Pool]] — execution of explicit task steps.
 - [[HTTP Pipeline|HTTP-Pipeline]] — client connection processing.
 
+Accepted next integration: [[ADR-0014 — Asynchronous File I/O in the Event Pool|ADR-0014-Asynchronous-File-IO-Event-Pool]].
+This is a decision, not a description of working file I/O.
+
 ## Earlier material (Russian; translation pending)
 
 - [[Core architecture: original description|kernel]] — a historical document;

@@ -13,7 +13,13 @@ processing and the required synchronization. The subsystem must be testable
 without Python. Add the native CPython binding once a functional interface
 has been established.
 
-The current Event Pool uses epoll. Define its integration with io_uring
-in a separate architectural decision based on research results.
+Integration is defined in [[ADR-0014 — Asynchronous File I/O in the Event Pool|ADR-0014-Asynchronous-File-IO-Event-Pool]]: one independent child I/O task per
+reading session, CTX communication, and the next chunk only on user request.
+Completion notifications are to use the io_uring descriptor registered
+with the existing epoll instance.
+
+The decision was accepted on 2026-12-02; integration is not implemented yet.
+The epoll experiment and the specific memoryview lifetime safety mechanism
+remain to be completed. This document does not change Event Pool code.
 
 [[Research]] · [[Event Pool|Event-Pool]]

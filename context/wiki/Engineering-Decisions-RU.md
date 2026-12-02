@@ -12,6 +12,8 @@ ADR фиксируют принятые решения, основания и о
 
 - [[ADR-0012 — Нативная подсистема асинхронного I/O|ADR-0012-Native-Asynchronous-IO-RU]]: принято; C23 и Linux UAPI, независимо от Python.
 
+- [[ADR-0014 — Асинхронный файловый I/O в Event Pool|ADR-0014-Asynchronous-File-IO-Event-Pool-RU]]: принято; дочерние I/O-задачи, CTX, чтение по запросу; интеграция ещё не реализована.
+
 Более ранние ADR 0001–0009 находятся в каталоге `doc/adr/` основного проекта.
 Методология проверки:
 [[Model, Proof, Conformance|Rigorous Engineering Methodology — Model, Proof, Conformance]].

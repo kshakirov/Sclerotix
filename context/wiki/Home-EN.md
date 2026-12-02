@@ -19,6 +19,8 @@ Structure updated: 2026-11-23.
 
 - [[ADR-0012 — Native Asynchronous I/O|ADR-0012-Native-Asynchronous-IO]]
 
+- [[ADR-0014 — Asynchronous File I/O in the Event Pool|ADR-0014-Asynchronous-File-IO-Event-Pool]]
+
 ## Research
 
 - [[Research index|Research]]
