@@ -10,9 +10,14 @@
 #include <stdlib.h>
 #include <stdint.h>
 
-int main(void){
-  printf("Hello io_uring\n");
-  struct io_uring_params params = {0};
+typedef struct{
+  void* sq_ring;
+  void* cq_ring;
+  void* sqes;
+    
+}Uring_data;
+
+int uring_init( struct io_uring_params params, Uring_data* uring_data ){
 
   int fd = syscall(SYS_io_uring_setup, 8, &params);
 
@@ -31,7 +36,7 @@ int main(void){
   size_t sqes_size = params.sq_entries
     * sizeof(struct io_uring_sqe);
   printf("sq_size = %lu, cq_size = %lu, sqes_size =%lu \n",sq_size,cq_size,sqes_size);
-  void *sq_ring = mmap(
+  uring_data->sq_ring = mmap(
 		       NULL,
 		       sq_size,
 		       PROT_READ | PROT_WRITE,
@@ -40,15 +45,15 @@ int main(void){
 		       IORING_OFF_SQ_RING
 		       );
   
-  if (sq_ring == MAP_FAILED) {
+  if (uring_data->sq_ring == MAP_FAILED) {
     perror("mmap SQ");
     close(fd);
     return 1;
   }
 
-  printf("Shared memory address of sq_ring is %p\n", sq_ring);
+  printf("Shared memory address of sq_ring is %p\n", uring_data->sq_ring);
 
-  void *cq_ring = mmap(
+  uring_data->cq_ring = mmap(
 		       NULL,
 		       cq_size,
 		       PROT_READ | PROT_WRITE,
@@ -57,16 +62,16 @@ int main(void){
 		       IORING_OFF_CQ_RING
 		       );
   
-  if (cq_ring == MAP_FAILED) {
+  if (uring_data->cq_ring == MAP_FAILED) {
     perror("mmap SQ");
     close(fd);
     return 1;
   }
 
-  printf("Shared memory address of cq_ring is %p\n", cq_ring);
+  printf("Shared memory address of cq_ring is %p\n", uring_data->cq_ring);
 
 
-  void *sqes = mmap(
+  uring_data->sqes = mmap(
 		    NULL,
 		    sqes_size,
 		    PROT_READ | PROT_WRITE,
@@ -75,15 +80,40 @@ int main(void){
 		    IORING_OFF_SQES
 		    );
   
-  if (sqes == MAP_FAILED) {
+  if (uring_data->sqes == MAP_FAILED) {
     perror("mmap SQ");
     close(fd);
     return 1;
   }
 
-  printf("Shared memory address of sq_ring is %p\n", sqes);
+  return fd ;
+}
+
+void uring_destroy(int fd, struct io_uring_params params , Uring_data*   uring_data){
+  size_t sq_size = params.sq_off.array
+    + params.sq_entries * sizeof(__u32);
+  size_t cq_size = params.cq_off.cqes
+    + params.cq_entries * sizeof(struct io_uring_cqe);
+  size_t sqes_size = params.sq_entries
+    * sizeof(struct io_uring_sqe);
+  munmap(uring_data->sq_ring, sq_size);
+  munmap(uring_data->cq_ring, cq_size);
+  munmap(uring_data->sqes, sqes_size);
+  
+  close(fd);
+
+}
+
+
+
+int main(void){
+  printf("Hello io_uring\n");
+  Uring_data uring_data;
+  struct io_uring_params params = {0};
+  int fd = uring_init(params, &uring_data);
+  printf("Shared memory address of sq_ring is %p\n", uring_data.sqes);
   printf("Now reading from mmaped memory  ");
-  unsigned char *sq_base = sq_ring;
+  unsigned char *sq_base = uring_data.sq_ring;
 
   __u32 *sq_head = (__u32 *)(sq_base + params.sq_off.head);
 
@@ -101,7 +131,7 @@ int main(void){
   printf("SQ entries: %u\n", *sq_entries);
 
 
-  unsigned char *cq_base = cq_ring;
+  unsigned char *cq_base = uring_data.cq_ring;
 
   __u32 *cq_head = (__u32 *)(cq_base + params.cq_off.head);
 
@@ -132,7 +162,7 @@ int main(void){
   
   
   
-  struct io_uring_sqe *sqe = &sqes[0];
+  struct io_uring_sqe *sqe = &uring_data.sqes[0];
 
   memset(sqe, 0, sizeof(*sqe));
   sqe->opcode = IORING_OP_READ;
@@ -186,12 +216,7 @@ int main(void){
     __atomic_store_n(cq_head, head + 1, __ATOMIC_RELEASE);
 }
   
-  
-  munmap(sq_ring, sq_size);
-  munmap(cq_ring, cq_size);
-  munmap(sqes, sqes_size);
   close(f);
-  close(fd);
-
+  uring_destroy(fd,params,&uring_data );
   return 0;
 }
