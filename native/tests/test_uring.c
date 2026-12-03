@@ -17,9 +17,9 @@ typedef struct{
     
 }Uring_data;
 
-int uring_init( struct io_uring_params params, Uring_data* uring_data ){
+int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
 
-  int fd = syscall(SYS_io_uring_setup, 8, &params);
+  int fd = syscall(SYS_io_uring_setup, 8, params);
 
   if (fd < 0) {
     perror("io_uring_setup");
@@ -27,13 +27,13 @@ int uring_init( struct io_uring_params params, Uring_data* uring_data ){
   }
 
   printf("fd: %d\n", fd);
-  printf("SQ entries: %u\n", params.sq_entries);
-  printf("CQ entries: %u\n", params.cq_entries);
-  size_t sq_size = params.sq_off.array
-    + params.sq_entries * sizeof(__u32);
-  size_t cq_size = params.cq_off.cqes
-    + params.cq_entries * sizeof(struct io_uring_cqe);
-  size_t sqes_size = params.sq_entries
+  printf("SQ entries: %u\n", params->sq_entries);
+  printf("CQ entries: %u\n", params->cq_entries);
+  size_t sq_size = params->sq_off.array
+    + params->sq_entries * sizeof(__u32);
+  size_t cq_size = params->cq_off.cqes
+    + params->cq_entries * sizeof(struct io_uring_cqe);
+  size_t sqes_size = params->sq_entries
     * sizeof(struct io_uring_sqe);
   printf("sq_size = %lu, cq_size = %lu, sqes_size =%lu \n",sq_size,cq_size,sqes_size);
   uring_data->sq_ring = mmap(
@@ -89,12 +89,12 @@ int uring_init( struct io_uring_params params, Uring_data* uring_data ){
   return fd ;
 }
 
-void uring_destroy(int fd, struct io_uring_params params , Uring_data*   uring_data){
-  size_t sq_size = params.sq_off.array
-    + params.sq_entries * sizeof(__u32);
-  size_t cq_size = params.cq_off.cqes
-    + params.cq_entries * sizeof(struct io_uring_cqe);
-  size_t sqes_size = params.sq_entries
+void uring_destroy(int fd, struct io_uring_params* params , Uring_data*   uring_data){
+  size_t sq_size = params->sq_off.array
+    + params->sq_entries * sizeof(__u32);
+  size_t cq_size = params->cq_off.cqes
+    + params->cq_entries * sizeof(struct io_uring_cqe);
+  size_t sqes_size = params->sq_entries
     * sizeof(struct io_uring_sqe);
   munmap(uring_data->sq_ring, sq_size);
   munmap(uring_data->cq_ring, cq_size);
@@ -110,7 +110,7 @@ int main(void){
   printf("Hello io_uring\n");
   Uring_data uring_data;
   struct io_uring_params params = {0};
-  int fd = uring_init(params, &uring_data);
+  int fd = uring_init(&params, &uring_data);
   printf("Shared memory address of sq_ring is %p\n", uring_data.sqes);
   printf("Now reading from mmaped memory  ");
   unsigned char *sq_base = uring_data.sq_ring;
@@ -217,6 +217,6 @@ int main(void){
 }
   
   close(f);
-  uring_destroy(fd,params,&uring_data );
+  uring_destroy(fd,&params,&uring_data );
   return 0;
 }
