@@ -134,12 +134,13 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
   printf("CQ mask: %u\n", *cq_mask);
   printf("CQ entries: %u\n", *cq_entries);
 
-  printf("Creating the task \n");
-
+  printf("Creating the taskg, getting the free sqe index by tail & mask  \n");
+  int index = *sq_tail & *sq_mask;
   
   //  char buf[1024];
   
-  struct io_uring_sqe *sqe = &uring_data->sqes[0];
+  
+  struct io_uring_sqe *sqe = &uring_data->sqes[index];
 
   memset(sqe, 0, sizeof(*sqe));
   sqe->opcode = IORING_OP_READ;
