@@ -35,13 +35,13 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
   size_t sqes_size = params->sq_entries
     * sizeof(struct io_uring_sqe);
   uring_data->sq_ring = mmap(
-		       NULL,
-		       sq_size,
-		       PROT_READ | PROT_WRITE,
-		       MAP_SHARED,
-		       fd,
-		       IORING_OFF_SQ_RING
-		       );
+			     NULL,
+			     sq_size,
+			     PROT_READ | PROT_WRITE,
+			     MAP_SHARED,
+			     fd,
+			     IORING_OFF_SQ_RING
+			     );
   
   if (uring_data->sq_ring == MAP_FAILED) {
     perror("mmap SQ");
@@ -50,13 +50,13 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
   }
 
   uring_data->cq_ring = mmap(
-		       NULL,
-		       cq_size,
-		       PROT_READ | PROT_WRITE,
-		       MAP_SHARED,
-		       fd,
-		       IORING_OFF_CQ_RING
-		       );
+			     NULL,
+			     cq_size,
+			     PROT_READ | PROT_WRITE,
+			     MAP_SHARED,
+			     fd,
+			     IORING_OFF_CQ_RING
+			     );
   
   if (uring_data->cq_ring == MAP_FAILED) {
     perror("mmap SQ");
@@ -65,13 +65,13 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
   }
 
   uring_data->sqes = mmap(
-		    NULL,
-		    sqes_size,
-		    PROT_READ | PROT_WRITE,
-		    MAP_SHARED,
-		    fd,
-		    IORING_OFF_SQES
-		    );
+			  NULL,
+			  sqes_size,
+			  PROT_READ | PROT_WRITE,
+			  MAP_SHARED,
+			  fd,
+			  IORING_OFF_SQES
+			  );
   
   if (uring_data->sqes == MAP_FAILED) {
     perror("mmap SQ");
@@ -175,9 +175,9 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
 
 
 typedef struct {
-    uint64_t user_id;
-    int32_t result;
- }Read_result;
+  uint64_t user_id;
+  int32_t result;
+}Read_result;
 
 int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Read_result *out){
   unsigned char *cq_base = uring_data->cq_ring;
@@ -202,18 +202,15 @@ int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Rea
  
     printf("result: %d\n", cqe->res);
     printf("flags: %u\n", cqe->flags);
-    if(cqe->res > 0){
-      out->result = (size_t)cqe->res;
-      out->user_id = cqe->user_data;
-      //fwrite(c, 1, (size_t)cqe->res, stdout);
-    }else{
-      printf("cqres is not ready yet\n");
-    }
-
+   
+    out->result = cqe->res;
+    out->user_id = cqe->user_data;
+    
     __atomic_store_n(cq_head, head + 1, __ATOMIC_RELEASE);
-}
+    return 1;
+  }
 
-  return 0;
+
 }
 
 
@@ -238,10 +235,31 @@ int main(void){
   size_t offset = 0;
   long ret = submit_read(fd, &uring_data, &params, f, 42, buf, sizeof(buf), offset);
   printf("Submitted: %ld\n", ret);
-  Read_result out;
-  get_completion(&uring_data, &params, &out);
-  fwrite(buf, 1, out.result, stdout);
-  close(f);
+  while(true){
+
+    Read_result out;
+    int read_check = get_completion(&uring_data, &params, &out);
+    if(read_check > 0){
+      if(out.result > 0){
+	fwrite(buf, 1, out.result, stdout);
+	offset += out.result;
+	printf("Read %d, offset now is %lu\n", out.result, offset);
+	close(f);
+	break;
+      }else if(out.result==0){
+	printf("EOF reached\n");
+	close(f);
+	break;
+      }else{
+	printf("an error\n");
+	close(f);
+	break;
+      }
+
+    }else {
+      printf("Waiting for uring to complete\n");
+    }
+  }
   uring_destroy(fd,&params,&uring_data );
   return 0;
 }
