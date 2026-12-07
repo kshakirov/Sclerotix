@@ -98,7 +98,7 @@ void uring_destroy(int fd, struct io_uring_params* params , Uring_data*   uring_
 }
 
 
-long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params, const int f, const int user_data, char* buf, size_t buf_size){
+long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params, const int f, const int user_data, char* buf, size_t buf_size, size_t offset){
   unsigned char *sq_base = uring_data->sq_ring;
 
   __u32 *sq_head = (__u32 *)(sq_base + params->sq_off.head);
@@ -147,6 +147,7 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
   sqe->addr=(__u64)(uintptr_t)buf;
   sqe->len=buf_size;
   sqe->user_data = user_data;
+  sqe->off = offset;
 
   sq_array[0]= 0;
   __atomic_store_n(sq_tail, 1, __ATOMIC_RELEASE);
@@ -180,15 +181,10 @@ typedef struct {
 
 int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Read_result *out){
   unsigned char *cq_base = uring_data->cq_ring;
-  
   __u32 *cq_head = (__u32 *)(cq_base + params->cq_off.head);
-
   __u32 *cq_tail = (__u32 *)(cq_base + params->cq_off.tail);
-
   __u32 *cq_mask = (__u32 *)(cq_base + params->cq_off.ring_mask);
-
   __u32 *cq_entries = (__u32 *)(cq_base + params->cq_off.ring_entries);
- 
   __u32 head = __atomic_load_n(cq_head, __ATOMIC_RELAXED);
   __u32 tail = __atomic_load_n(cq_tail, __ATOMIC_ACQUIRE);
 
@@ -238,7 +234,8 @@ int main(void){
   }
 
   char buf[1024];
-  long ret = submit_read(fd, &uring_data, &params, f, 42, buf, sizeof(buf));
+  size_t offset = 0;
+  long ret = submit_read(fd, &uring_data, &params, f, 42, buf, sizeof(buf), offset);
   printf("Submitted: %ld\n", ret);
   Read_result out;
   out.buffer = buf;
