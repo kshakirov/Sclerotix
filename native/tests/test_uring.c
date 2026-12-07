@@ -13,7 +13,7 @@
 typedef struct{
   void* sq_ring;
   void* cq_ring;
-  void* sqes;
+  struct io_uring_sqe* sqes;
     
 }Uring_data;
 
@@ -134,11 +134,11 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
   printf("CQ mask: %u\n", *cq_mask);
   printf("CQ entries: %u\n", *cq_entries);
 
-  printf("Creating the taskg, getting the free sqe index by tail & mask  \n");
+
   int index = *sq_tail & *sq_mask;
   
   //  char buf[1024];
-  
+  printf("Creating the taskg, getting the free sqe index [%d] by tail[%ul] & mask[%ul]  \n", index, *sq_tail, *sq_mask);
   
   struct io_uring_sqe *sqe = &uring_data->sqes[index];
 
@@ -150,8 +150,8 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
   sqe->user_data = user_data;
   sqe->off = offset;
 
-  sq_array[0]= 0;
-  __atomic_store_n(sq_tail, 1, __ATOMIC_RELEASE);
+  sq_array[index]= index;
+  __atomic_store_n(sq_tail, *sq_tail + 1, __ATOMIC_RELEASE);
 
 
   long ret = syscall(
