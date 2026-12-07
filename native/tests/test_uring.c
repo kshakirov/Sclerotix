@@ -177,8 +177,7 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
 typedef struct {
     uint64_t user_id;
     int32_t result;
-    const void *buffer;
-}Read_result;
+ }Read_result;
 
 int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Read_result *out){
   unsigned char *cq_base = uring_data->cq_ring;
@@ -193,13 +192,14 @@ int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Rea
   printf("CQ tail: %u\n", tail);
   struct io_uring_cqe *cqes =
     (struct io_uring_cqe *)(cq_base + params->cq_off.cqes);
-
-  if (head != tail) {
+  if (head == tail)
+    return 0;
+  else {
     struct io_uring_cqe *cqe = &cqes[head & *cq_mask];
 
     printf("user_data: %llu\n",
            (unsigned long long)cqe->user_data);
-
+ 
     printf("result: %d\n", cqe->res);
     printf("flags: %u\n", cqe->flags);
     if(cqe->res > 0){
@@ -239,7 +239,6 @@ int main(void){
   long ret = submit_read(fd, &uring_data, &params, f, 42, buf, sizeof(buf), offset);
   printf("Submitted: %ld\n", ret);
   Read_result out;
-  out.buffer = buf;
   get_completion(&uring_data, &params, &out);
   fwrite(buf, 1, out.result, stdout);
   close(f);
