@@ -25,7 +25,7 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
 
   if (fd < 0) {
     perror("io_uring_setup");
-    return 1;
+    return -1;
   }
     
   size_t sq_size = params->sq_off.array
@@ -46,7 +46,7 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
   if (uring_data->sq_ring == MAP_FAILED) {
     perror("mmap SQ");
     close(fd);
-    return 1;
+    return -1;
   }
 
   uring_data->cq_ring = mmap(
@@ -60,8 +60,9 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
   
   if (uring_data->cq_ring == MAP_FAILED) {
     perror("mmap SQ");
+    munmap(uring_data->sq_ring, sq_size);
     close(fd);
-    return 1;
+    return -1;
   }
 
   uring_data->sqes = mmap(
@@ -75,8 +76,10 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
   
   if (uring_data->sqes == MAP_FAILED) {
     perror("mmap SQ");
+    munmap(uring_data->sq_ring, sq_size);
+    munmap(uring_data->cq_ring, cq_size);
     close(fd);
-    return 1;
+    return -1;
   }
 
   return fd ;
@@ -219,6 +222,10 @@ int main(void){
   Uring_data uring_data;
   struct io_uring_params params = {0};
   int fd = uring_init(&params, &uring_data);
+  if(fd == -1){
+    perror("Can't init io_uring,quitting\n");
+    exit(1);
+  }
   printf("Shared memory address of sq_ring is %p\n", uring_data.sqes);
   printf("Now reading from mmaped memory  ");
   int f = open("test.txt", O_RDONLY);
