@@ -168,8 +168,8 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
 		     );
 
   if (ret < 0) {
-    perror("io_uring_enter");
-    close(fd);
+    perror("Error submitting the read task, quitting ...\n");
+    
     return -1;
   }
 
@@ -241,6 +241,9 @@ int main(void){
   char buf[1024];
   size_t offset = 0;
   long ret = submit_read(fd, &uring_data, &params, f, 42, buf, sizeof(buf), offset);
+  if (ret == -1){
+    uring_destroy(fd,&params,&uring_data );
+  }
   printf("Submitted: %ld\n", ret);
   while(true){
 
