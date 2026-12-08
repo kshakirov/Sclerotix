@@ -22,4 +22,4 @@ clean:
 	rm -f $(MODULE)
 
 test_uring:
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_uring.c -o tests/test_uring
+	$(CC) $(CPPFLAGS) $(CFLAGS) src/uring_module.c tests/test_uring.c -o tests/test_uring
