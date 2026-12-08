@@ -114,10 +114,10 @@ long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* pa
 
   __u32 *sq_array = (__u32 *)(sq_base + params->sq_off.array);
 
-  printf("SQ head: %u\n", *sq_head);
-  printf("SQ tail: %u\n", *sq_tail);
-  printf("SQ mask: %u\n", *sq_mask);
-  printf("SQ entries: %u\n", *sq_entries);
+  /* printf("SQ head: %u\n", *sq_head); */
+  /* printf("SQ tail: %u\n", *sq_tail); */
+  /* printf("SQ mask: %u\n", *sq_mask); */
+  /* printf("SQ entries: %u\n", *sq_entries); */
 
 
   unsigned char *cq_base = uring_data->cq_ring;
@@ -132,16 +132,16 @@ long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* pa
  
   struct io_uring_cqe *cqes =
     (struct io_uring_cqe *)(cq_base + params->cq_off.cqes);
-  printf("CQ head: %u\n", *cq_head);
-  printf("CQ tail: %u\n", *cq_tail);
-  printf("CQ mask: %u\n", *cq_mask);
-  printf("CQ entries: %u\n", *cq_entries);
+  /* printf("CQ head: %u\n", *cq_head); */
+  /* printf("CQ tail: %u\n", *cq_tail); */
+  /* printf("CQ mask: %u\n", *cq_mask); */
+  /* printf("CQ entries: %u\n", *cq_entries); */
 
 
   int index = *sq_tail & *sq_mask;
   
   //  char buf[1024];
-  printf("Creating the taskg, getting the free sqe index [%d] by tail[%ul] & mask[%ul]  \n", index, *sq_tail, *sq_mask);
+  //  printf("Creating the taskg, getting the free sqe index [%d] by tail[%ul] & mask[%ul]  \n", index, *sq_tail, *sq_mask);
   
   struct io_uring_sqe *sqe = &uring_data->sqes[index];
 
@@ -191,8 +191,8 @@ int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Rea
   __u32 head = __atomic_load_n(cq_head, __ATOMIC_RELAXED);
   __u32 tail = __atomic_load_n(cq_tail, __ATOMIC_ACQUIRE);
 
-  printf("CQ head: %u\n", head);
-  printf("CQ tail: %u\n", tail);
+  /* printf("CQ head: %u\n", head); */
+  /* printf("CQ tail: %u\n", tail); */
   struct io_uring_cqe *cqes =
     (struct io_uring_cqe *)(cq_base + params->cq_off.cqes);
   if (head == tail)
@@ -200,11 +200,11 @@ int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Rea
   else {
     struct io_uring_cqe *cqe = &cqes[head & *cq_mask];
 
-    printf("user_data: %llu\n",
-           (unsigned long long)cqe->user_data);
+    /* printf("user_data: %llu\n", */
+    /*        (unsigned long long)cqe->user_data); */
  
-    printf("result: %d\n", cqe->res);
-    printf("flags: %u\n", cqe->flags);
+    /* printf("result: %d\n", cqe->res); */
+    /* printf("flags: %u\n", cqe->flags); */
    
     out->result = cqe->res;
     out->user_id = cqe->user_data;
@@ -226,12 +226,12 @@ int main(void){
     perror("Can't init io_uring,quitting\n");
     exit(1);
   }
-  printf("Shared memory address of sq_ring is %p\n", uring_data.sqes);
-  printf("Now reading from mmaped memory  ");
+  //  printf("Shared memory address of sq_ring is %p\n", uring_data.sqes);
+  //printf("Now reading from mmaped memory  ");
   int file_fd = open("test.txt", O_RDONLY);
 
   if( file_fd > -1){
-    printf("All is okay \n");
+    printf("File is open correctly \n");
     //read(f, buf, 1024);
   }else {
     perror("Can't open the file\n");
@@ -240,36 +240,41 @@ int main(void){
 
   char buf[1024];
   size_t offset = 0;
-  long ret = submit_read(ring_fd, &uring_data, &params, file_fd, 42, buf, sizeof(buf), offset);
-  if (ret == -1){
-    uring_destroy(ring_fd,&params,&uring_data );
-    close(file_fd);
-    exit(1);
-  }
-  printf("Submitted: %ld\n", ret);
-  while(true){
+  bool try = true;
+  while(try){
+    long ret = submit_read(ring_fd, &uring_data, &params, file_fd, 42, buf, sizeof(buf), offset);
+    if (ret == -1){
+      uring_destroy(ring_fd,&params,&uring_data );
+      close(file_fd);
+      exit(1);
+    }
+    printf("Submitted: %ld\n", ret);
+    
+    while(true){
+      Read_result out;
+      int read_check = get_completion(&uring_data, &params, &out);
+      if(read_check > 0){
+	if(out.result > 0){
+	  fwrite(buf, 1, out.result, stdout);
+	  offset += out.result;
+	  printf("Read %d, offset now is %lu\n", out.result, offset);
+	  //close(file_fd);
+	  break;
+	}else if(out.result==0){
+	  printf("EOF reached\n");
+	  close(file_fd);
+	  try = false;
+	  break;
+	}else{
+	  printf("an error\n");
+	  close(file_fd);
+	  try=false;
+	  break;
+	}
 
-    Read_result out;
-    int read_check = get_completion(&uring_data, &params, &out);
-    if(read_check > 0){
-      if(out.result > 0){
-	fwrite(buf, 1, out.result, stdout);
-	offset += out.result;
-	printf("Read %d, offset now is %lu\n", out.result, offset);
-	close(file_fd);
-	break;
-      }else if(out.result==0){
-	printf("EOF reached\n");
-	close(file_fd);
-	break;
-      }else{
-	printf("an error\n");
-	close(file_fd);
-	break;
+      }else {
+	printf("Waiting for uring to complete\n");
       }
-
-    }else {
-      printf("Waiting for uring to complete\n");
     }
   }
   uring_destroy(ring_fd,&params,&uring_data );
