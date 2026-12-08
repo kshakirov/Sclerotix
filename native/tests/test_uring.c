@@ -243,6 +243,8 @@ int main(void){
   long ret = submit_read(fd, &uring_data, &params, f, 42, buf, sizeof(buf), offset);
   if (ret == -1){
     uring_destroy(fd,&params,&uring_data );
+    close(f);
+    exit(1);
   }
   printf("Submitted: %ld\n", ret);
   while(true){
