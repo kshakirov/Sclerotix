@@ -21,9 +21,9 @@ typedef struct{
 
 int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
 
-  int fd = syscall(SYS_io_uring_setup, 8, params);
+  int ring_fd = syscall(SYS_io_uring_setup, 8, params);
 
-  if (fd < 0) {
+  if (ring_fd < 0) {
     perror("io_uring_setup");
     return -1;
   }
@@ -39,13 +39,13 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
 			     sq_size,
 			     PROT_READ | PROT_WRITE,
 			     MAP_SHARED,
-			     fd,
+			     ring_fd,
 			     IORING_OFF_SQ_RING
 			     );
   
   if (uring_data->sq_ring == MAP_FAILED) {
     perror("mmap SQ");
-    close(fd);
+    close(ring_fd);
     return -1;
   }
 
@@ -54,14 +54,14 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
 			     cq_size,
 			     PROT_READ | PROT_WRITE,
 			     MAP_SHARED,
-			     fd,
+			     ring_fd,
 			     IORING_OFF_CQ_RING
 			     );
   
   if (uring_data->cq_ring == MAP_FAILED) {
     perror("mmap SQ");
     munmap(uring_data->sq_ring, sq_size);
-    close(fd);
+    close(ring_fd);
     return -1;
   }
 
@@ -70,7 +70,7 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
 			  sqes_size,
 			  PROT_READ | PROT_WRITE,
 			  MAP_SHARED,
-			  fd,
+			  ring_fd,
 			  IORING_OFF_SQES
 			  );
   
@@ -78,14 +78,14 @@ int uring_init( struct io_uring_params* params, Uring_data* uring_data ){
     perror("mmap SQ");
     munmap(uring_data->sq_ring, sq_size);
     munmap(uring_data->cq_ring, cq_size);
-    close(fd);
+    close(ring_fd);
     return -1;
   }
 
-  return fd ;
+  return ring_fd ;
 }
 
-void uring_destroy(int fd, struct io_uring_params* params , Uring_data*   uring_data){
+void uring_destroy(int ring_fd, struct io_uring_params* params , Uring_data*   uring_data){
   size_t sq_size = params->sq_off.array
     + params->sq_entries * sizeof(__u32);
   size_t cq_size = params->cq_off.cqes
@@ -96,12 +96,12 @@ void uring_destroy(int fd, struct io_uring_params* params , Uring_data*   uring_
   munmap(uring_data->cq_ring, cq_size);
   munmap(uring_data->sqes, sqes_size);
   
-  close(fd);
+  close(ring_fd);
 
 }
 
 
-long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params, const int f, const int user_data, char* buf, size_t buf_size, size_t offset){
+long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* params, const int file_fd, const int user_data, char* buf, size_t buf_size, size_t offset){
   unsigned char *sq_base = uring_data->sq_ring;
 
   __u32 *sq_head = (__u32 *)(sq_base + params->sq_off.head);
@@ -147,7 +147,7 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
 
   memset(sqe, 0, sizeof(*sqe));
   sqe->opcode = IORING_OP_READ;
-  sqe->fd=f;
+  sqe->fd=file_fd;
   sqe->addr=(__u64)(uintptr_t)buf;
   sqe->len=buf_size;
   sqe->user_data = user_data;
@@ -159,7 +159,7 @@ long submit_read(int fd, Uring_data* uring_data, struct io_uring_params* params,
 
   long ret = syscall(
 		     SYS_io_uring_enter,
-		     fd,
+		     ring_fd,
 		     1,
 		     0,
 		     0,
@@ -221,16 +221,16 @@ int main(void){
   printf("Hello io_uring\n");
   Uring_data uring_data;
   struct io_uring_params params = {0};
-  int fd = uring_init(&params, &uring_data);
-  if(fd == -1){
+  int ring_fd = uring_init(&params, &uring_data);
+  if(ring_fd == -1){
     perror("Can't init io_uring,quitting\n");
     exit(1);
   }
   printf("Shared memory address of sq_ring is %p\n", uring_data.sqes);
   printf("Now reading from mmaped memory  ");
-  int f = open("test.txt", O_RDONLY);
+  int file_fd = open("test.txt", O_RDONLY);
 
-  if( f > -1){
+  if( file_fd > -1){
     printf("All is okay \n");
     //read(f, buf, 1024);
   }else {
@@ -240,10 +240,10 @@ int main(void){
 
   char buf[1024];
   size_t offset = 0;
-  long ret = submit_read(fd, &uring_data, &params, f, 42, buf, sizeof(buf), offset);
+  long ret = submit_read(ring_fd, &uring_data, &params, file_fd, 42, buf, sizeof(buf), offset);
   if (ret == -1){
-    uring_destroy(fd,&params,&uring_data );
-    close(f);
+    uring_destroy(ring_fd,&params,&uring_data );
+    close(file_fd);
     exit(1);
   }
   printf("Submitted: %ld\n", ret);
@@ -256,15 +256,15 @@ int main(void){
 	fwrite(buf, 1, out.result, stdout);
 	offset += out.result;
 	printf("Read %d, offset now is %lu\n", out.result, offset);
-	close(f);
+	close(file_fd);
 	break;
       }else if(out.result==0){
 	printf("EOF reached\n");
-	close(f);
+	close(file_fd);
 	break;
       }else{
 	printf("an error\n");
-	close(f);
+	close(file_fd);
 	break;
       }
 
@@ -272,6 +272,6 @@ int main(void){
       printf("Waiting for uring to complete\n");
     }
   }
-  uring_destroy(fd,&params,&uring_data );
+  uring_destroy(ring_fd,&params,&uring_data );
   return 0;
 }
