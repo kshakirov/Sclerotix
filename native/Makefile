@@ -10,7 +10,7 @@ CC=gcc-16
 all: $(MODULE)
 
 $(MODULE): src/uring_module.c src/uring_python.c include/uring_module.h |  build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -shared $^ $(LDFLAGS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -shared $(filter %.c,$^) $(LDFLAGS) -o $@
 
 build:
 	mkdir -p $@
