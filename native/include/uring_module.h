@@ -1,6 +1,8 @@
 #pragma once
-#define _GNU_SOURCE
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 #include <linux/io_uring.h>
 #include <sys/syscall.h>
 #include <unistd.h>
