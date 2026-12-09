@@ -87,13 +87,9 @@ void uring_destroy(int ring_fd, struct io_uring_params* params , Uring_data*   u
 long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* params, const int file_fd, const int user_data, char* buf, size_t buf_size, size_t offset){
   unsigned char *sq_base = uring_data->sq_ring;
 
-  __u32 *sq_head = (__u32 *)(sq_base + params->sq_off.head);
-
   __u32 *sq_tail = (__u32 *)(sq_base + params->sq_off.tail);
 
   __u32 *sq_mask = (__u32 *)(sq_base + params->sq_off.ring_mask);
-
-  __u32 *sq_entries = (__u32 *)(sq_base + params->sq_off.ring_entries);
 
   __u32 *sq_array = (__u32 *)(sq_base + params->sq_off.array);
 
@@ -103,18 +99,6 @@ long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* pa
   /* printf("SQ entries: %u\n", *sq_entries); */
 
 
-  unsigned char *cq_base = uring_data->cq_ring;
-
-  __u32 *cq_head = (__u32 *)(cq_base + params->cq_off.head);
-
-  __u32 *cq_tail = (__u32 *)(cq_base + params->cq_off.tail);
-
-  __u32 *cq_mask = (__u32 *)(cq_base + params->cq_off.ring_mask);
-
-  __u32 *cq_entries = (__u32 *)(cq_base + params->cq_off.ring_entries);
- 
-  struct io_uring_cqe *cqes =
-    (struct io_uring_cqe *)(cq_base + params->cq_off.cqes);
   /* printf("CQ head: %u\n", *cq_head); */
   /* printf("CQ tail: %u\n", *cq_tail); */
   /* printf("CQ mask: %u\n", *cq_mask); */
@@ -166,7 +150,6 @@ int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Rea
   __u32 *cq_head = (__u32 *)(cq_base + params->cq_off.head);
   __u32 *cq_tail = (__u32 *)(cq_base + params->cq_off.tail);
   __u32 *cq_mask = (__u32 *)(cq_base + params->cq_off.ring_mask);
-  __u32 *cq_entries = (__u32 *)(cq_base + params->cq_off.ring_entries);
   __u32 head = __atomic_load_n(cq_head, __ATOMIC_RELAXED);
   __u32 tail = __atomic_load_n(cq_tail, __ATOMIC_ACQUIRE);
 

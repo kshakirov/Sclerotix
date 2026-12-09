@@ -9,8 +9,8 @@ CC=gcc-16
 
 all: $(MODULE)
 
-$(MODULE): src/module.c | build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -shared $< $(LDFLAGS) -o $@
+$(MODULE): src/uring_module.c src/uring_python.c | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -shared $^ $(LDFLAGS) -o $@
 
 build:
 	mkdir -p $@
