@@ -17,4 +17,7 @@ static PyObject* py_uring_init(PyObject* self, PyObject* args){
 
 
 
-static PyMethodDef uring_methods[] = {{"uring_init",py_uring_init, METH_NOARGS,"initialize io_uring"}};
+static PyMethodDef uring_methods[] = {
+  {"uring_init",py_uring_init, METH_NOARGS,"initialize io_uring"},
+  {NULL, NULL, 0, NULL}
+};
