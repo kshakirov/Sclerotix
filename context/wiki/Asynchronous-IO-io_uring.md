@@ -23,3 +23,9 @@ The epoll experiment and the specific memoryview lifetime safety mechanism
 remain to be completed. This document does not change Event Pool code.
 
 [[Research]] · [[Event Pool|Event-Pool]]
+
+## ADR-0014 refinement dated 2026-12-10
+
+The Python read task owns the buffer. The native module obtains its address and size through the Python Buffer Protocol and returns `user_id` and `result`; Python creates memoryview. No C-side task-to-buffer mapping is introduced.
+
+The mechanism retaining buffer address and lifetime until completion remains open. Full decision: [[ADR-0014|ADR-0014-Asynchronous-File-IO-Event-Pool]].

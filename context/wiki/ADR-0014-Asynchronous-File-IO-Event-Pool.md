@@ -186,8 +186,8 @@ The native module is fully responsible for:
 - operation submission;
 - completion retrieval;
 - kernel synchronization;
-- buffer memory management;
-- exposing data to Python through memoryview.
+- obtaining the Python buffer address and size through the Python Buffer Protocol;
+- returning the task identifier and operation result.
 
 The implementation uses Linux UAPI and system calls without a liburing dependency.
 
@@ -200,29 +200,22 @@ Python is responsible for:
 - I/O task automata;
 - CTX-based communication;
 - task relationship management;
-- user callback execution.
+- user callback execution;
+- read-task buffer ownership, lifetime management and memoryview creation.
 
 ## 11. Memory Management
 
-I/O buffers are managed by the native module.
+**Updated 2026-12-10.** The original C-side buffer ownership model is superseded by the amendment below.
 
-Data is exposed to user callbacks through `memoryview` without intermediate copying.
+The Python read task owns and allocates the buffer and creates a `memoryview` over the actual bytes read after completion. The native module obtains the address and size through the Python Buffer Protocol and returns `user_id` and signed `result`.
 
-A `memoryview` provides temporary access to a buffer rather than transferring memory ownership.
+Buffer address and lifetime must remain valid until operation completion, including task cancellation. The native module maintains no task-to-buffer mapping. The specific memory retention mechanism remains open.
 
-Chunk contents are guaranteed to remain valid until the next read request or read task termination.
-
-If the user needs to retain data for later use, an explicit copy must be created:
+Data is passed without additional copying. Previously issued views may change when the buffer is reused. Retaining data requires a copy:
 
 ```python
 saved_data = bytes(view)
 ```
-
-Retaining a reference to a `memoryview` does not preserve the data.
-
-The native module must prevent access to freed memory, including cases where the user violates the contract.
-
-The specific memory lifetime safety mechanism is determined during native interface implementation.
 
 ## 12. Task Termination
 
@@ -274,4 +267,69 @@ The architecture permits future extension to write operations without changing t
 ## Unverified Mechanisms
 
 - Registering io_uring with epoll is an accepted architectural decision; the experiment has not been performed yet.
-- The memoryview contract is defined; the specific C-side memory lifetime safety mechanism remains to be implemented.
+- Under the amendment dated 2026-12-10, the mechanism retaining the Python buffer address and lifetime until completion remains undefined.
+
+## Amendment dated 2026-12-10 — Buffer Ownership
+
+**Status:** Accepted. Amendment to ADR-0014; no new ADR.
+
+### 1. Context
+
+The original decision assumed that read buffers would be allocated by the native C module and exposed to Python through `memoryview`.
+
+This approach requires additional buffer lifetime management and task-to-buffer associations.
+
+However, each read task already maintains its own state and is the natural owner of its resources.
+
+### 2. Engineering Decision
+
+Buffer ownership is transferred from the native module to the Python read task.
+
+Each read task independently:
+
+- determines the buffer size;
+- allocates the buffer;
+- passes it to the native read function;
+- manages its lifetime;
+- creates a `memoryview` over the actual bytes read after completion;
+- passes the data view to the user callback.
+
+The native module obtains the buffer address and size through the Python Buffer Protocol.
+
+The native module returns the operation completion result:
+
+- `user_id` — task identifier;
+- `result` — number of bytes read, EOF, or a negative error code.
+
+### 3. Separation of Responsibilities
+
+| Component | Responsibility |
+|---|---|
+| Linux / io_uring | I/O operation execution |
+| C Native Module | Operation submission and completion retrieval |
+| Python Read Task | Buffer ownership and read management |
+| User Task | Data processing through `memoryview` |
+
+### 4. Invariants
+
+- The native module does not manage task buffers.
+- The native module maintains no task-to-buffer mapping.
+- The buffer address remains unchanged until the I/O operation completes.
+- The buffer is not released while an operation remains outstanding, including during task cancellation.
+- `memoryview` is created on the Python side.
+- Read data is transferred without additional copying.
+- Previously exposed `memoryview` contents may change when the buffer is reused.
+
+### 5. Consequences
+
+- Reduced native module complexity.
+- No duplicated state between Python and C.
+- Independent buffer sizing for each task.
+- Preservation of the existing C `submit_read` interface.
+- Continued reusability of the native core from other programming languages.
+
+### 6. Open Technical Questions
+
+The mechanism guaranteeing Python buffer address stability and lifetime until asynchronous operation completion remains to be determined.
+
+**Core architectural principle:** the resource belongs to the task; the operation execution mechanism does not own it.
