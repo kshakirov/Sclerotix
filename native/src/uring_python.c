@@ -14,11 +14,17 @@ static PyObject* py_uring_init(PyObject* self, PyObject* args){
   return PyLong_FromLong(ring_fd);
 }
 
+static PyObject* py_uring_destroy(PyObject* self, PyObject* args){
+  uring_destroy(ring_fd, &params, &uring_data);
+  Py_RETURN_NONE;
+}
+
 
 
 
 static PyMethodDef uring_methods[] = {
   {"py_uring_init",py_uring_init, METH_NOARGS,"initialize io_uring"},
+  {"py_uring_destroy",py_uring_destroy, METH_NOARGS,"destroy io_uring"},
   {NULL, NULL, 0, NULL}
 };
 
