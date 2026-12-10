@@ -19,12 +19,37 @@ static PyObject* py_uring_destroy(PyObject* self, PyObject* args){
   Py_RETURN_NONE;
 }
 
+static PyObject* py_uring_sumbit_read(PyObject* self, PyObject* args){
+  int file_fd;
+  int user_data;
+  Py_buffer view;
+  size_t buf_size;
+  size_t offset;
+  if(!PyArg_ParseTuple(args, "iiw*ii", &file_fd,&user_data,&view,&buf_size,&offset)){
+      return  NULL;
+    }
+  char *buf = (char *)view.buf;
+  Py_ssize_t len = view.len;
+  if(offset >= 0){
+    offset = (size_t) offset;
+  }
+  long r = submit_read(ring_fd, &uring_data, &params, file_fd, user_data, buf, len, offset);
+  if(r > -1){
+    return PyLong_FromLong(r);
+  }else {
+    PyErr_SetString(PyExc_RuntimeError, "py_uring_sumbit_read: can't submit read task");
+    return NULL;
+  }
+     
+}
+
 
 
 
 static PyMethodDef uring_methods[] = {
   {"py_uring_init",py_uring_init, METH_NOARGS,"initialize io_uring"},
   {"py_uring_destroy",py_uring_destroy, METH_NOARGS,"destroy io_uring"},
+  {"py_uring_submit_read",py_uring_sumbit_read,METH_VARARGS ,"submitting read task to  io_uring"},
   {NULL, NULL, 0, NULL}
 };
 
