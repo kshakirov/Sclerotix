@@ -23,17 +23,17 @@ static PyObject* py_uring_sumbit_read(PyObject* self, PyObject* args){
   int file_fd;
   int user_data;
   Py_buffer view;
-  size_t buf_size;
-  size_t offset;
-  if(!PyArg_ParseTuple(args, "iiw*ii", &file_fd,&user_data,&view,&buf_size,&offset)){
+
+  int offset;
+  if(!PyArg_ParseTuple(args, "iiw*i", &file_fd,&user_data,&view,&offset)){
       return  NULL;
     }
   char *buf = (char *)view.buf;
   Py_ssize_t len = view.len;
-  if(offset >= 0){
-    offset = (size_t) offset;
+  if(offset < 0){
+    offset = 0;
   }
-  long r = submit_read(ring_fd, &uring_data, &params, file_fd, user_data, buf, len, offset);
+  long r = submit_read(ring_fd, &uring_data, &params, file_fd, user_data, buf, len, (size_t)offset);
   if(r > -1){
     return PyLong_FromLong(r);
   }else {
@@ -44,12 +44,28 @@ static PyObject* py_uring_sumbit_read(PyObject* self, PyObject* args){
 }
 
 
+static PyObject* py_uring_get_completion(PyObject* self, PyObject* args){
+
+    Read_result out;
+
+    int ready = get_completion(&uring_data, &params, &out);
+    if(ready == 0){
+      Py_RETURN_NONE;
+    }else{
+      PyObject * t = PyTuple_New(2);
+      PyTuple_SetItem(t, 0, PyLong_FromUnsignedLong(out.user_id));
+      PyTuple_SetItem(t, 1, PyLong_FromLong(out.result));
+      return t;
+    }
+}
+
 
 
 static PyMethodDef uring_methods[] = {
   {"py_uring_init",py_uring_init, METH_NOARGS,"initialize io_uring"},
   {"py_uring_destroy",py_uring_destroy, METH_NOARGS,"destroy io_uring"},
   {"py_uring_submit_read",py_uring_sumbit_read,METH_VARARGS ,"submitting read task to  io_uring"},
+  {"py_uring_get_completion",py_uring_get_completion,METH_NOARGS ,"checking  tas k  io_uring completed or not 0, if yes returns read bytes"},
   {NULL, NULL, 0, NULL}
 };
 
