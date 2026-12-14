@@ -3,6 +3,8 @@ import select
 from typing import Dict, Any
 import lib.parsing.factory as f
 import time
+import sclerotix_native
+
 
 SESSION_TYPE_ACCEPT=0
 SESSION_TYPE_CLIENT=1
@@ -14,6 +16,8 @@ STATE_YIELD = 3
 STATE_DONE= 4
 STATE_ERROR = 5
 STATE_WAIT_HANDLE = 7
+STATE_CREATE_READ_TASK=8
+STATE_URING_WAIT_READ=9
 TTL_SECONDS = 60.0
 
 def init(host,port,quant):
@@ -161,13 +165,45 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
         elif session["data"]['status'] == f.ParserResult.BODY_PARSING_FINISHED:
             if session['data'].get('handler'):
                 session['data']['response'] = session['data']['handler'](session['data']['recognizing_data'], session['data']['arena'], True, session['ctx'])
+                if session['ctx'].get('io_operation'):
+                    return STATE_CREATE_READ_TASK
             session["step"] = write_step    
             return STATE_WAIT_WRITE
-                
+    def file_read_step():
+        pass
+            
+            
         
     session["read_step"]= read_step
     session["write_step"] = write_step
     session["handle_step"] = handle_step
     session["error_step"] = error_step
     session["timeout_step"] = timeout_step
+    session["file_read_step"] = file_read_step
     session["step"] = session["read_step"]
+
+def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
+    session={}
+    session['path']= path
+    session['callback']= callback
+    session['parent_fd']=parent_fd
+    try:
+        fd_file = open(path,"r")
+        buf =bytearray(1024)
+        buf_view= memoryview(buf)
+        buf_size=1024
+        session['user_id'] = monotonic_int
+
+        session['offset'] = 0
+        submission_result = sclerotix_native.py_uring_submit_read(fd_file.fileno(), session['user_id'],buf_view, 0)
+        session['buf_view']= buf_view
+        session['fd_file'] = fd_file
+        if submission_result != 1:
+            print("Can't submit exiting")
+            return "some status bad"
+        sessions[monotonic_int] = session
+        return STATE_URING_WAIT_READ
+    except:
+        print("some error with opening file")
+        return "some status bad"
+
