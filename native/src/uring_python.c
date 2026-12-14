@@ -34,6 +34,7 @@ static PyObject* py_uring_sumbit_read(PyObject* self, PyObject* args){
     offset = 0;
   }
   long r = submit_read(ring_fd, &uring_data, &params, file_fd, user_data, buf, len, (size_t)offset);
+  PyBuffer_Release(&view);
   if(r > -1){
     return PyLong_FromLong(r);
   }else {
