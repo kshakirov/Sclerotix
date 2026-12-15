@@ -6,13 +6,15 @@ from lib.handling.handler import make_router
 from lib.handling.user_handlers import get,post,put
 import time
 import heapq
+import sclerotix_native
 
 print("Evnet pool")
 
 ROUTES={}
-
+UINT64_MODULUS = 2**64
 deadlines = []
-
+io_operations_monotonic_counter = -2
+uring_fd = sclerotix_native.py_uring_init()
 RESPONSE_OK = memoryview(
     b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 )
@@ -47,6 +49,7 @@ BUDGET= 128
 
 run_queue = deque()
 epoll = select.epoll()
+epoll.register(uring_fd, select.EPOLLIN)
 epoll.register(sock_fd, select.EPOLLIN)
 while True:
     if len(run_queue)> 0:
@@ -61,6 +64,21 @@ while True:
 
     events = epoll.poll(timeout)
     for fd, event in events:
+        if fd == uring_fd:
+            unsigned_user_id = 0
+            while not unsigned_user_id is None:
+                result  = sclerotix_native.py_uring_get_completion()
+                if result:
+                    unsigned_user_id, read_bytes = result
+                    signed_user_id = unsigned_user_id - UINT64_MODULUS
+                    session =sessions.get(signed_user_id)
+                    if session:
+                        session["queued"]= True
+                        session['read_bytes'] = read_bytes
+                        run_queue.append(session)
+                else:
+                    break
+
         session = sessions.get(fd)
         if session and  not session["queued"]:
             session["queued"] = True
@@ -106,3 +124,18 @@ while True:
                 s.session_step(session)
                 session['finished'] = time.monotonic()
                 del sessions[session["socket_fd"]]
+            elif action == s.STATE_CREATE_READ_TASK:
+                io_operation = session['ctx'].get("io_operation")
+                if io_operation:
+                    path = io_operation["path"]
+                    callback = io_operation["callback"]
+                    s.create_file_read_task(sessions,session["socket_fd"],path, callback, io_operations_monotonic_counter)
+#                    session[io_operations_monotonic_counter]["queued"] = True
+#                    run_queue.append(session)
+                    io_operations_monotonic_counter -= 1
+
+                else:
+                    #report error fail the task
+                    pass
+            
+                
