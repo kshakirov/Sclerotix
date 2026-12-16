@@ -8,6 +8,7 @@ import sclerotix_native
 
 SESSION_TYPE_ACCEPT=0
 SESSION_TYPE_CLIENT=1
+SESSION_TYPE_URING =2
 STATE_ACCEPTED=0
 
 STATE_WAIT_READ = 1
@@ -15,9 +16,12 @@ STATE_WAIT_WRITE = 2
 STATE_YIELD = 3
 STATE_DONE= 4
 STATE_ERROR = 5
+
 STATE_WAIT_HANDLE = 7
 STATE_CREATE_READ_TASK=8
 STATE_URING_WAIT_READ=9
+STATE_URING_READ_DONE=10
+STATE_URING_ERROR=11
 TTL_SECONDS = 60.0
 
 def init(host,port,quant):
@@ -169,8 +173,10 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
                     return STATE_CREATE_READ_TASK
             session["step"] = write_step    
             return STATE_WAIT_WRITE
-    def file_read_step():
-        pass
+
+        
+                                          
+                                          
             
             
         
@@ -179,11 +185,25 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
     session["handle_step"] = handle_step
     session["error_step"] = error_step
     session["timeout_step"] = timeout_step
-    session["file_read_step"] = file_read_step
+
     session["step"] = session["read_step"]
 
+
+    
 def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
+    def file_read_step():
+        if session['read_bytes'] == 0:
+            #all read
+            return STATE_URING_READ_DONE
+        elif session['read_bytes'] < 0:
+            return STATE_URING_ERROR
+        else:
+            result = session['callback'](session['buf_view'][:session['read_bytes']])
+            print(result) #for debugging
+            return STATE_URING_WAIT_READ
+
     session={}
+    session['type'] = SESSION_TYPE_URING
     session['path']= path
     session['callback']= callback
     session['parent_fd']=parent_fd
@@ -202,6 +222,8 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
             print("Can't submit exiting")
             return "some status bad"
         sessions[monotonic_int] = session
+        session['step']= file_read_step
+                                      
         return STATE_URING_WAIT_READ
     except:
         print("some error with opening file")

@@ -124,6 +124,19 @@ while True:
                 s.session_step(session)
                 session['finished'] = time.monotonic()
                 del sessions[session["socket_fd"]]
+            elif action == s.STATE_URING_READ_DONE:
+                parent_fd = session['parent_fd']
+                parent_session = sessions[parent_fd]
+                parent_session['step'] = parent_session['write_step']
+                epoll.modify(session[parent_fd], select.EPOLLOUT)
+            elif action == s.STATE_URING_WAIT_READ:
+                session["queued"] = True
+                run_queue.append(session)
+            elif action == s.STATE_URING_ERROR:
+                parent_fd = session['parent_fd']
+                parent_session = sessions[parent_fd]
+                parent_session['step'] = parent_session['error']
+                epoll.unregister(session[parent_fd])
             elif action == s.STATE_CREATE_READ_TASK:
                 io_operation = session['ctx'].get("io_operation")
                 if io_operation:
