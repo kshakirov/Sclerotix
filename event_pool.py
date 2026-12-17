@@ -82,7 +82,7 @@ while True:
                         print("completion")
                         session["queued"]= True
                         session['read_bytes'] = read_bytes
-                        session['step'] = session['update_file_read_step']
+                        session['step'] = session['file_read_step']
                         run_queue.append(session)
                 else:
                     break
@@ -139,10 +139,15 @@ while True:
                 parent_session['step'] = parent_session['write_step']
                 epoll.modify(session['parent_fd'], select.EPOLLOUT)
             elif action == s.STATE_URING_WAIT_READ:
-                print("wait read")
+                print("put it to completion")
+                session["queued"] = True
+                session['update_file_read_step']()
+                #run_queue.append(session)
+            elif action == s.STATE_URING_PARTIAL_READ:
+                print("callback is called")
                 session["queued"] = True
                 session["step"] = session['file_read_step']
-                run_queue.append(session)
+                #run_queue.append(session)    
             elif action == s.STATE_URING_ERROR:
                 parent_fd = session['parent_fd']
                 parent_session = sessions[parent_fd]
@@ -163,4 +168,5 @@ while True:
                     #report error fail the task
                     pass
                 
-                
+            else:
+               print(action)

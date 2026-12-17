@@ -22,7 +22,7 @@ STATE_CREATE_READ_TASK=8
 STATE_URING_WAIT_READ=9
 STATE_URING_READ_DONE=10
 STATE_URING_ERROR=11
-STATE_URING_UPDATE_WAIT_READ=12
+STATE_URING_PARTIAL_READ=12
 TTL_SECONDS = 60.0
 
 def init(host,port,quant):
@@ -204,7 +204,7 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
             result = session['callback'](session['buf_view'][:session['read_bytes']])
             print("file read step")
             print(result) #for debugging
-            return STATE_URING_UPDATE_WAIT_READ
+            return STATE_URING_WAIT_READ
     def update_file_read_step():
         print("file UPDATE read step")
         session['offset'] += session['read_bytes'] if session.get('read_bytes') else 0
@@ -219,7 +219,7 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
                 print("Can't submit exiting")
                 return "some status bad"
             session['step']= file_read_step
-            return STATE_URING_WAIT_READ    
+            return STATE_URING_PARTIAL_READ    
     session={}
     session['type'] = SESSION_TYPE_URING
     session['path']= path
@@ -240,7 +240,7 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
             print("Can't submit exiting")
             return "some status bad"
         sessions[monotonic_int] = session
-        session['step']= file_read_step
+        session['step']= update_file_read_step
         session['file_read_step'] = file_read_step
         session['update_file_read_step'] = update_file_read_step
         return STATE_URING_WAIT_READ
