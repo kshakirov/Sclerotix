@@ -29,12 +29,18 @@ def handle_post(request_state, arena_fragment, finished, context):
 #ROUTES = {(f.hp.Methods.POST, b"/index.html"): handle_post}
 @get(ROUTES,b"/user/list")
 def test_get(header_data,  arena, finished, ctx):
+    def callback(buf_view):
+        print("callback")
+        print(bytes(buf_view).decode('utf-8'))
+        
     print(f"Working inside the handler, args are hd {len(header_data)}, arena len {len(arena)}, finished parsing {finished} ctx {len(ctx)}")
     if "work" in ctx:
         if ctx["work"] > 10:
             print("ctx working")
     else:
         ctx["work"] = 1
+    ctx['io_operation']['path'] = "test.txt"
+    ctx['io_operation']['callback'] = callback
     return RESPONSE_OK
 
 print(ROUTES)
@@ -73,8 +79,10 @@ while True:
                     signed_user_id = unsigned_user_id - UINT64_MODULUS
                     session =sessions.get(signed_user_id)
                     if session:
+                        print("completion")
                         session["queued"]= True
                         session['read_bytes'] = read_bytes
+                        session['step'] = session['update_file_read_step']
                         run_queue.append(session)
                 else:
                     break
@@ -126,11 +134,14 @@ while True:
                 del sessions[session["socket_fd"]]
             elif action == s.STATE_URING_READ_DONE:
                 parent_fd = session['parent_fd']
+                print(f"parent fd here {parent_fd}")
                 parent_session = sessions[parent_fd]
                 parent_session['step'] = parent_session['write_step']
-                epoll.modify(session[parent_fd], select.EPOLLOUT)
+                epoll.modify(session['parent_fd'], select.EPOLLOUT)
             elif action == s.STATE_URING_WAIT_READ:
+                print("wait read")
                 session["queued"] = True
+                session["step"] = session['file_read_step']
                 run_queue.append(session)
             elif action == s.STATE_URING_ERROR:
                 parent_fd = session['parent_fd']
@@ -140,6 +151,7 @@ while True:
             elif action == s.STATE_CREATE_READ_TASK:
                 io_operation = session['ctx'].get("io_operation")
                 if io_operation:
+                    print(f"create task parent fd= {session['socket_fd']}")
                     path = io_operation["path"]
                     callback = io_operation["callback"]
                     s.create_file_read_task(sessions,session["socket_fd"],path, callback, io_operations_monotonic_counter)
@@ -150,5 +162,5 @@ while True:
                 else:
                     #report error fail the task
                     pass
-            
+                
                 

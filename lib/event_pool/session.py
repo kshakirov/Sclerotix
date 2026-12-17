@@ -22,6 +22,7 @@ STATE_CREATE_READ_TASK=8
 STATE_URING_WAIT_READ=9
 STATE_URING_READ_DONE=10
 STATE_URING_ERROR=11
+STATE_URING_UPDATE_WAIT_READ=12
 TTL_SECONDS = 60.0
 
 def init(host,port,quant):
@@ -71,7 +72,8 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
         "feed": f.make_streaming_request_parser(),
         "response": None,
         "type": SESSION_TYPE_CLIENT,
-        "ctx": {},
+        
+        "ctx": {"io_operation":{}},
         "resolve": resolve_handler,
         "queued" : False,
         "data":{ #just declaring for clarity 
@@ -169,7 +171,8 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
         elif session["data"]['status'] == f.ParserResult.BODY_PARSING_FINISHED:
             if session['data'].get('handler'):
                 session['data']['response'] = session['data']['handler'](session['data']['recognizing_data'], session['data']['arena'], True, session['ctx'])
-                if session['ctx'].get('io_operation'):
+                io_operation_path = session['ctx']['io_operation'].get('path')
+                if io_operation_path:
                     return STATE_CREATE_READ_TASK
             session["step"] = write_step    
             return STATE_WAIT_WRITE
@@ -199,9 +202,24 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
             return STATE_URING_ERROR
         else:
             result = session['callback'](session['buf_view'][:session['read_bytes']])
+            print("file read step")
             print(result) #for debugging
-            return STATE_URING_WAIT_READ
-
+            return STATE_URING_UPDATE_WAIT_READ
+    def update_file_read_step():
+        print("file UPDATE read step")
+        session['offset'] += session['read_bytes'] if session.get('read_bytes') else 0
+        if session['read_bytes'] == 0:
+            return STATE_URING_READ_DONE
+        elif session['read_bytes'] < 0:
+            return STATE_URING_ERROR
+        else:
+            print(f"file UPDATE read step {session['offset']} read bytes {session['read_bytes']}")
+            submission_result = sclerotix_native.py_uring_submit_read(session['fd_file'].fileno(), session['user_id'],buf_view, session['offset'])
+            if submission_result != 1:
+                print("Can't submit exiting")
+                return "some status bad"
+            session['step']= file_read_step
+            return STATE_URING_WAIT_READ    
     session={}
     session['type'] = SESSION_TYPE_URING
     session['path']= path
@@ -223,9 +241,13 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
             return "some status bad"
         sessions[monotonic_int] = session
         session['step']= file_read_step
-                                      
+        session['file_read_step'] = file_read_step
+        session['update_file_read_step'] = update_file_read_step
         return STATE_URING_WAIT_READ
     except:
         print("some error with opening file")
         return "some status bad"
+
+
+    
 

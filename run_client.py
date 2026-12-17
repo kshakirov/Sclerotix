@@ -35,13 +35,13 @@ response = requests.get(
 
 
 # Отправляем запрос
-response = requests.post(
-    f"http://localhost:{port}/index.html",
-    headers=headers,
-    data=bytes_data  # Важно: передаем байты, не json!
-)
+# response = requests.post(
+#     f"http://localhost:{port}/index.html",
+#     headers=headers,
+#     data=bytes_data  # Важно: передаем байты, не json!
+# )
 
-#print(response.status_code)
+print(response.status_code)
 #print(response.json())
 
 
@@ -54,10 +54,10 @@ def generate_chunks():
 
         yield chunk
         print(f"the chunk is{chunk[0:10]}")
-        time.sleep(10)
+        #time.sleep(10)
         
-response = requests.post(
-    f"http://localhost:{port}/generator/1",
+# response = requests.post(
+#     f"http://localhost:{port}/generator/1",
 
-    data=generate_chunks()  # Важно: передаем байты, не json!
-)
+#     data=generate_chunks()  # Важно: передаем байты, не json!
+# )
