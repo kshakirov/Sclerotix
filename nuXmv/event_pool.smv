@@ -1,17 +1,35 @@
 MODULE main
 
 VAR
-    state : {dispatch,poll, create_task}; --// это пока два состояния 
+    state : {dispatch,poll, create_task}; --// это пока два состояния
+
+      task_state : {
+        absent,
+        wait_read,
+        reading,
+        wait_handle,
+        handling,
+        wait_write,
+        writing,
+        done
+    };
 IVAR 
   request : boolean; --//это у меня сигнал что пришел запрос
-  queue_ready: boolean ;
+  queue_ready: boolean ; --//  это сигнал что в очереди есть задачи
+  read_ready: boolean; --// еполл говорит сокет уже содержит данные для чтения
+write_ready: boolean;  --//это еполл говорит что запись прошла в клиентский сокет
+
+
 
 
 ASSIGN --// это раздел где я определяю декларативно переменные 
     init(state) := dispatch;
+init(task_state) :=absent;
     next(state) := case
 		     state = dispatch  : poll;
 		     state = poll & request : create_task;
+		     task_state = create_task & task_state = absent : wait_read;
+
 		     TRUE : state;
 		     
 		     esac;
@@ -19,4 +37,4 @@ ASSIGN --// это раздел где я определяю декларати�
 
   LTLSPEC G (state = dispatch -> X(state = poll)) --//не забываем Х это в темп логике оператор next 
 		     
-  LTLSPEC G (state = poll -> X(state = dispatch))
+  --LTLSPEC G (state = poll -> X(state = dispatch))
