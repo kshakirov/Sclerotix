@@ -204,6 +204,7 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
             result = session['callback'](session['buf_view'][:session['read_bytes']])
             print("file read step")
             print(result) #for debugging
+            session['step'] = update_file_read_step
             return STATE_URING_WAIT_READ
     def update_file_read_step():
         print("file UPDATE read step")
@@ -225,6 +226,7 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
     session['path']= path
     session['callback']= callback
     session['parent_fd']=parent_fd
+    session["queued"] = False
     try:
         fd_file = open(path,"r")
         buf =bytearray(1024)

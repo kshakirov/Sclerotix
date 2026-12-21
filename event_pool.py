@@ -141,11 +141,11 @@ while True:
             elif action == s.STATE_URING_WAIT_READ:
                 print("put it to completion")
                 session["queued"] = True
-                session['update_file_read_step']()
-                #run_queue.append(session)
+                 #session['update_file_read_step']()
+                run_queue.append(session)
             elif action == s.STATE_URING_PARTIAL_READ:
                 print("callback is called")
-                session["queued"] = True
+                #session["queued"] = True
                 session["step"] = session['file_read_step']
                 #run_queue.append(session)    
             elif action == s.STATE_URING_ERROR:
