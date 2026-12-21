@@ -1,0 +1,22 @@
+MODULE main
+
+VAR
+    state : {dispatch,poll, create_task}; --// это пока два состояния 
+IVAR 
+  request : boolean; --//это у меня сигнал что пришел запрос
+  queue_ready: boolean ;
+
+
+ASSIGN --// это раздел где я определяю декларативно переменные 
+    init(state) := dispatch;
+    next(state) := case
+		     state = dispatch  : poll;
+		     state = poll & request : create_task;
+		     TRUE : state;
+		     
+		     esac;
+		      
+
+  LTLSPEC G (state = dispatch -> X(state = poll)) --//не забываем Х это в темп логике оператор next 
+		     
+  LTLSPEC G (state = poll -> X(state = dispatch))
