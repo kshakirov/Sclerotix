@@ -13,6 +13,7 @@ VAR
         writing,
         done
     };
+ queued     : boolean;
 IVAR 
   request : boolean; --//это у меня сигнал что пришел запрос
   queue_ready: boolean ; --//  это сигнал что в очереди есть задачи
@@ -25,15 +26,28 @@ write_ready: boolean;  --//это еполл говорит что запись 
 ASSIGN --// это раздел где я определяю декларативно переменные 
     init(state) := dispatch;
 init(task_state) :=absent;
+init(queued):= FALSE;
     next(state) := case
 		     state = dispatch  : poll;
 		     state = poll & request : create_task;
-		     task_state = create_task & task_state = absent : wait_read;
 
+
+		     
 		     TRUE : state;
 		     
 		     esac;
-		      
+		     next(task_state) := case
+					  state = create_task & task_state = absent : wait_read;
+					   TRUE : task_state;
+					   
+					  esac;
+					  
+		     next(queued) := case
+				     state = poll & read_ready & task_state = wait_read :  TRUE;
+				       TRUE : queued;
+				       
+				      esac;
+				      
 
   LTLSPEC G (state = dispatch -> X(state = poll)) --//не забываем Х это в темп логике оператор next 
 		     
