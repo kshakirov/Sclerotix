@@ -23,9 +23,9 @@ int main(void){
 
   char buf[1024];
   size_t offset = 0;
-  bool try = true;
+  int try = true;
   while(try){
-    long ret = submit_read(ring_fd, &uring_data, &params, file_fd, 42, buf, sizeof(buf), offset);
+    long ret = submit_task(ring_fd, &uring_data, &params, file_fd, 42, buf, sizeof(buf), offset, true);
     if (ret == -1){
       uring_destroy(ring_fd,&params,&uring_data );
       close(file_fd);

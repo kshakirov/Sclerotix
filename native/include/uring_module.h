@@ -32,5 +32,5 @@ typedef struct {
 
 int uring_init( struct io_uring_params* params, Uring_data* uring_data );
 void uring_destroy(int ring_fd, struct io_uring_params* params , Uring_data*   uring_data);
-long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* params, const int file_fd, const int user_data, char* buf, size_t buf_size, size_t offset);
+long submit_task(int ring_fd, Uring_data* uring_data, struct io_uring_params* params, const int file_fd, const int user_data, char* buf, size_t buf_size, size_t offset, int read);
 int get_completion(Uring_data* uring_data,  struct io_uring_params* params,  Read_result *out);

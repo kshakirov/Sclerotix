@@ -9,7 +9,7 @@ buf_view= memoryview(buf)
 buf_size=1024
 offset = 0
 while True:
-    submission_result = sclerotix_native.py_uring_submit_read(fd.fileno(),42,buf_view, offset)
+    submission_result = sclerotix_native.py_uring_submit_task(fd.fileno(),42,buf_view, offset,1)
     if submission_result != 1:
         print("Can't submit exiting")
         break

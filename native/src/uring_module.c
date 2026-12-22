@@ -84,7 +84,7 @@ void uring_destroy(int ring_fd, struct io_uring_params* params , Uring_data*   u
 }
 
 
-long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* params, const int file_fd, const int user_data, char* buf, size_t buf_size, size_t offset){
+long submit_task(int ring_fd, Uring_data* uring_data, struct io_uring_params* params, const int file_fd, const int user_data, char* buf, size_t buf_size, size_t offset, int read){
   unsigned char *sq_base = uring_data->sq_ring;
 
   __u32 *sq_tail = (__u32 *)(sq_base + params->sq_off.tail);
@@ -93,27 +93,18 @@ long submit_read(int ring_fd, Uring_data* uring_data, struct io_uring_params* pa
 
   __u32 *sq_array = (__u32 *)(sq_base + params->sq_off.array);
 
-  /* printf("SQ head: %u\n", *sq_head); */
-  /* printf("SQ tail: %u\n", *sq_tail); */
-  /* printf("SQ mask: %u\n", *sq_mask); */
-  /* printf("SQ entries: %u\n", *sq_entries); */
-
-
-  /* printf("CQ head: %u\n", *cq_head); */
-  /* printf("CQ tail: %u\n", *cq_tail); */
-  /* printf("CQ mask: %u\n", *cq_mask); */
-  /* printf("CQ entries: %u\n", *cq_entries); */
-
 
   int index = *sq_tail & *sq_mask;
   
-  //  char buf[1024];
-  //  printf("Creating the taskg, getting the free sqe index [%d] by tail[%ul] & mask[%ul]  \n", index, *sq_tail, *sq_mask);
   
   struct io_uring_sqe *sqe = &uring_data->sqes[index];
 
   memset(sqe, 0, sizeof(*sqe));
-  sqe->opcode = IORING_OP_READ;
+  if(read){
+    sqe->opcode = IORING_OP_READ;
+  }else{
+    sqe->opcode = IORING_OP_WRITE;
+  }
   sqe->fd=file_fd;
   sqe->addr=(__u64)(uintptr_t)buf;
   sqe->len=buf_size;
