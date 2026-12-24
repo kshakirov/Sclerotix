@@ -29,7 +29,7 @@ init(task_state) :=absent;
 init(queued):= FALSE;
     next(state) := case
 		     state = dispatch  : poll;
-		     state = poll & request : create_task;
+		     state = poll & request : create_task; --//
 
 
 		     
@@ -37,13 +37,13 @@ init(queued):= FALSE;
 		     
 		     esac;
 		     next(task_state) := case
-					  state = create_task & task_state = absent : wait_read;
+					  state = create_task & task_state = absent : wait_read;  --// это переход состояни
 					   TRUE : task_state;
 					   
 					  esac;
 					  
 		     next(queued) := case
-				     state = poll & read_ready & task_state = wait_read :  TRUE;
+				     state = poll & read_ready & task_state = wait_read :  TRUE;  -- // это признак очереди нахождения 
 				       TRUE : queued;
 				       
 				      esac;

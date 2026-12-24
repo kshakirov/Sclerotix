@@ -19,7 +19,7 @@
 
 ### Предложение по обёртке — ещё не реализовано
 
-Python-задача удерживает собственный memoryview до CQE. C получает временный экспорт через Buffer Protocol, передаёт адрес в `submit_read` и освобождает свой экспорт через `PyBuffer_Release` после вызова, на обоих путях возврата. Удерживаемое Python-представление продолжает сохранять память и стабильность адреса; освобождение временного экспорта не освобождает сам буфер.
+Python-задача удерживает собственный memoryview до CQE. C получает временный экспорт через Buffer Protocol, передаёт адрес в `submit_task` и освобождает свой экспорт через `PyBuffer_Release` после вызова, на обоих путях возврата. Удерживаемое Python-представление продолжает сохранять память и стабильность адреса; освобождение временного экспорта не освобождает сам буфер.
 
 Таблица соответствия задач и буферов в C не нужна. Сейчас временный экспорт ещё не освобождается, а тест передаёт bytearray напрямую. Перед добавлением release нужно реализовать описанный контракт удержания в Python.
 
@@ -44,7 +44,7 @@ These are caller preconditions. Additional repeated-init/destroy guards are not 
 
 ### Wrapper proposal — not implemented yet
 
-The Python task retains its own memoryview until the CQE. C obtains a temporary export through the Buffer Protocol, passes the address to `submit_read`, and releases its own export through `PyBuffer_Release` after the call on both return paths. The retained Python view continues to keep memory and its address valid; releasing the temporary export does not free the buffer.
+The Python task retains its own memoryview until the CQE. C obtains a temporary export through the Buffer Protocol, passes the address to `submit_task`, and releases its own export through `PyBuffer_Release` after the call on both return paths. The retained Python view continues to keep memory and its address valid; releasing the temporary export does not free the buffer.
 
 No C-side task-to-buffer mapping is needed. Currently the temporary export is not released, and the test passes bytearray directly. Implement the Python retention contract before adding release.
 

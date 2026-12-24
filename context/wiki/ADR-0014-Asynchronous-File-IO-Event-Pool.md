@@ -325,7 +325,7 @@ The native module returns the operation completion result:
 - Reduced native module complexity.
 - No duplicated state between Python and C.
 - Independent buffer sizing for each task.
-- Preservation of the existing C `submit_read` interface.
+- Use of the C `submit_task` interface for read and write operations.
 - Continued reusability of the native core from other programming languages.
 
 ### 6. Open Technical Questions
