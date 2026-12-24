@@ -1,5 +1,7 @@
 # Sclerotix performance protocol
 
+Сравнение GET Sclerotix и Uvicorn от 2026-12-22: [uvicorn-comparison-2026-12-22.md](uvicorn-comparison-2026-12-22.md).
+
 ## Пробный прогон нового event_pool.py
 
 Сначала вручную запустить `python3 event_pool.py` из корня проекта.
