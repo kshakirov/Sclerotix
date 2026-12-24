@@ -150,16 +150,32 @@ while True:
                 #run_queue.append(session)    
             elif action == s.STATE_URING_ERROR:
                 parent_fd = session['parent_fd']
-                parent_session = sessions[parent_fd]
-                parent_session['step'] = parent_session['error']
-                epoll.unregister(session[parent_fd])
+                fd_file = session.get('fd_file')
+                if fd_file:
+                    fd_file.close()
+                sessions.pop(session.get('user_id'), None)
+                parent_session = sessions.get(parent_fd)
+                if parent_session:
+                    parent_session['step'] = parent_session['io_error_step']
+                #epoll.unregister(session[parent_fd])
+                if parent_session and not parent_session['queued']:
+                    parent_session['queued'] = True
+                    run_queue.append(parent_session)
             elif action == s.STATE_CREATE_READ_TASK:
                 io_operation = session['ctx'].get("io_operation")
                 if io_operation:
                     print(f"create task parent fd= {session['socket_fd']}")
                     path = io_operation["path"]
                     callback = io_operation["callback"]
-                    s.create_file_read_task(sessions,session["socket_fd"],path, callback, io_operations_monotonic_counter)
+                    result = s.create_file_read_task(
+                        sessions, session["socket_fd"], path, callback,
+                        io_operations_monotonic_counter
+                    )
+                    if result == s.STATE_URING_ERROR:
+                        session['step'] = session['io_error_step']
+                        if not session['queued']:
+                            session['queued'] = True
+                            run_queue.append(session)
 #                    session[io_operations_monotonic_counter]["queued"] = True
 #                    run_queue.append(session)
                     io_operations_monotonic_counter -= 1

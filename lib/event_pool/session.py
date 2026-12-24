@@ -25,6 +25,7 @@ STATE_URING_ERROR=11
 STATE_URING_PARTIAL_READ=12
 TTL_SECONDS = 60.0
 
+
 def init(host,port,quant):
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -151,6 +152,14 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
         clean_up_closed_connection()
     def error_step():
         clean_up_closed_connection()
+    def io_error_step():
+        session['data']['response'] = (
+            b"HTTP/1.1 500 Internal Server Error\r\n"
+            b"Content-Length: 0\r\n"
+            b"Connection: close\r\n\r\n"
+        )
+        session['step'] = write_step
+        return STATE_WAIT_WRITE
     def timeout_step():
         session["step"] = error_step
         return STATE_ERROR
@@ -190,10 +199,12 @@ def create_client_session(sessions, c_fd, socket_data, resolve_handler):
     session["timeout_step"] = timeout_step
 
     session["step"] = session["read_step"]
+    session["io_error_step"] = io_error_step
 
 
     
 def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
+
     def file_read_step():
         if session['read_bytes'] == 0:
             #all read
@@ -215,10 +226,10 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
             return STATE_URING_ERROR
         else:
             print(f"file UPDATE read step {session['offset']} read bytes {session['read_bytes']}")
-            submission_result = sclerotix_native.py_uring_submit_read(session['fd_file'].fileno(), session['user_id'],buf_view, session['offset'])
+            submission_result = sclerotix_native.py_uring_submit_read(session['fd_file'].fileno(), session['user_id'],buf_view, session['offset'], 1)
             if submission_result != 1:
                 print("Can't submit exiting")
-                return "some status bad"
+                return STATE_URING_ERROR
             session['step']= file_read_step
             return STATE_URING_PARTIAL_READ    
     session={}
@@ -235,12 +246,13 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
         session['user_id'] = monotonic_int
 
         session['offset'] = 0
-        submission_result = sclerotix_native.py_uring_submit_read(fd_file.fileno(), session['user_id'],buf_view, 0)
+        submission_result = sclerotix_native.py_uring_submit_read(fd_file.fileno(), session['user_id'],buf_view, 0,1)
         session['buf_view']= buf_view
         session['fd_file'] = fd_file
         if submission_result != 1:
             print("Can't submit exiting")
-            return "some status bad"
+            fd_file.close()
+            return STATE_URING_ERROR
         sessions[monotonic_int] = session
         session['step']= update_file_read_step
         session['file_read_step'] = file_read_step
@@ -248,7 +260,9 @@ def create_file_read_task(sessions, parent_fd, path, callback, monotonic_int):
         return STATE_URING_WAIT_READ
     except:
         print("some error with opening file")
-        return "some status bad"
+        if 'fd_file' in locals():
+            fd_file.close()
+        return STATE_URING_ERROR
 
 
     
