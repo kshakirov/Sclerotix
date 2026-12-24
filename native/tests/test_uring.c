@@ -25,7 +25,7 @@ int main(void){
   size_t offset = 0;
   int try = true;
   while(try){
-    long ret = submit_task(ring_fd, &uring_data, &params, file_fd, 42, buf, sizeof(buf), offset, true);
+    long ret = submit_task(ring_fd, &uring_data, &params, file_fd, 42, buf, sizeof(buf), offset, 1);
     if (ret == -1){
       uring_destroy(ring_fd,&params,&uring_data );
       close(file_fd);
